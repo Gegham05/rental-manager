@@ -6491,8 +6491,13 @@ voiceAssistantMute.addEventListener('click', () => {
       window.speechSynthesis.cancel()
     }
     scheduleAssistantRecognitionRestart()
+  } else if ('speechSynthesis' in window) {
+    window.speechSynthesis.resume()
   }
   updateAssistantSpeechControls()
+  if (!assistantSpeechMuted) {
+    addAssistantMessage('Озвучка включена.', 'assistant', true)
+  }
 })
 
 if ('speechSynthesis' in window) {
@@ -7575,6 +7580,7 @@ function startAssistantRecognitionCycle() {
 
   const recognition = new SpeechRecognition()
   let lastProcessedResultIndex = 0
+  let transcriptToProcess = ''
   recognition.lang = 'ru-RU'
   recognition.interimResults = true
   recognition.maxAlternatives = 1
@@ -7609,30 +7615,13 @@ function startAssistantRecognitionCycle() {
     }
     assistantRecognitionResultTimer = window.setTimeout(() => {
       assistantRecognitionResultTimer = undefined
-      const transcript = assistantRecognitionTranscript.trim()
+      transcriptToProcess = assistantRecognitionTranscript.trim()
       assistantRecognitionTranscript = ''
-      const activeRecognition = activeAssistantRecognition
-      if (activeRecognition) {
-        activeAssistantRecognition = null
-        activeRecognition.onresult = null
-        activeRecognition.onerror = null
-        activeRecognition.onend = null
-        try {
-          activeRecognition.stop()
-        } catch (error) {
-          console.error('Не удалось завершить распознавание речи:', error)
-        }
+      try {
+        recognition.stop()
+      } catch (error) {
+        console.error('Не удалось завершить распознавание речи:', error)
       }
-      void processAssistantInput(transcript, 'voice')
-        .catch((error: unknown) => {
-          console.error('Ошибка голосовой команды:', error)
-          addAssistantMessage(
-            'Не удалось обработать голосовую команду. Слушаю дальше.',
-            'assistant',
-            true,
-          )
-        })
-        .finally(scheduleAssistantRecognitionRestart)
     }, 2500)
   }
   recognition.onerror = (event) => {
@@ -7651,7 +7640,30 @@ function startAssistantRecognitionCycle() {
     if (activeAssistantRecognition === recognition) {
       activeAssistantRecognition = null
     }
-    scheduleAssistantRecognitionRestart()
+    if (assistantRecognitionResultTimer !== undefined) {
+      window.clearTimeout(assistantRecognitionResultTimer)
+      assistantRecognitionResultTimer = undefined
+    }
+    const transcript = [
+      transcriptToProcess,
+      assistantRecognitionTranscript.trim(),
+    ].filter(Boolean).join(' ')
+    transcriptToProcess = ''
+    assistantRecognitionTranscript = ''
+    if (!transcript || !assistantVoiceSessionActive) {
+      scheduleAssistantRecognitionRestart()
+      return
+    }
+    void processAssistantInput(transcript, 'voice')
+      .catch((error: unknown) => {
+        console.error('Ошибка голосовой команды:', error)
+        addAssistantMessage(
+          'Не удалось обработать голосовую команду. Слушаю дальше.',
+          'assistant',
+          true,
+        )
+      })
+      .finally(scheduleAssistantRecognitionRestart)
   }
 
   try {
