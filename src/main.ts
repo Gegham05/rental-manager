@@ -6344,8 +6344,14 @@ interface AssistantSpeechAlternative {
   transcript: string
 }
 
+interface AssistantSpeechResult
+  extends ArrayLike<AssistantSpeechAlternative> {
+  isFinal: boolean
+}
+
 interface AssistantSpeechEvent extends Event {
-  results: ArrayLike<ArrayLike<AssistantSpeechAlternative>>
+  resultIndex: number
+  results: ArrayLike<AssistantSpeechResult>
 }
 
 interface AssistantSpeechErrorEvent extends Event {
@@ -6361,6 +6367,7 @@ interface AssistantSpeechRecognition extends EventTarget {
   onerror: ((event: AssistantSpeechErrorEvent) => void) | null
   onend: (() => void) | null
   start(): void
+  stop(): void
   abort(): void
 }
 
@@ -6402,6 +6409,8 @@ let assistantHasIntroduced = false
 let assistantVoiceSessionActive = false
 let activeAssistantRecognition: AssistantSpeechRecognition | null = null
 let assistantRecognitionRestartTimer: number | undefined
+let assistantRecognitionResultTimer: number | undefined
+let assistantRecognitionTranscript = ''
 let assistantSpeechActive = false
 let assistantSpeechToken = 0
 let assistantSpeechMuted =
@@ -7147,6 +7156,20 @@ async function processAssistantInput(
   }
   addAssistantMessage(rawInput.trim(), 'user')
 
+  const controlInput = input.replace(/[.,!?]+$/g, '').trim()
+  const isAssistantCancelCommand =
+    /^(?:отмена|отмени(?:ть)?(?: команду)?|не надо|стоп|заново|сначала|начать заново|начнем заново)$/.test(controlInput)
+  if (isAssistantCancelCommand && (pendingAssistantAction || assistantBookingDraft)) {
+    pendingAssistantAction = null
+    assistantBookingDraft = null
+    addAssistantMessage(
+      'Команда отменена. Скажи новую команду целиком.',
+      'assistant',
+      true,
+    )
+    return
+  }
+
   if (pendingAssistantAction) {
     if (/(?:^|\s)(отмена|отмени|отменить|нет|не надо|стоп)(?:\s|$)/.test(input)) {
       pendingAssistantAction = null
@@ -7185,8 +7208,15 @@ async function processAssistantInput(
   }
 
   if (assistantBookingDraft) {
-    continueAssistantBookingDraft(rawInput.trim())
-    return
+    const isNewBookingCommand =
+      /(?:создай|создать|добавь|добавить|забронируй|сделай)/.test(input) &&
+      /брон/.test(input)
+    if (isNewBookingCommand) {
+      assistantBookingDraft = null
+    } else {
+      continueAssistantBookingDraft(rawInput.trim())
+      return
+    }
   }
 
   if (/^(помощь|что ты умеешь|команды)$/.test(input)) {
@@ -7490,6 +7520,11 @@ function updateAssistantMicrophoneButton() {
 
 function stopAssistantVoiceSession() {
   assistantVoiceSessionActive = false
+  if (assistantRecognitionResultTimer !== undefined) {
+    window.clearTimeout(assistantRecognitionResultTimer)
+    assistantRecognitionResultTimer = undefined
+  }
+  assistantRecognitionTranscript = ''
   if (assistantRecognitionRestartTimer !== undefined) {
     window.clearTimeout(assistantRecognitionRestartTimer)
     assistantRecognitionRestartTimer = undefined
@@ -7539,27 +7574,66 @@ function startAssistantRecognitionCycle() {
   }
 
   const recognition = new SpeechRecognition()
-  let receivedResult = false
+  let lastProcessedResultIndex = 0
   recognition.lang = 'ru-RU'
-  recognition.interimResults = false
+  recognition.interimResults = true
   recognition.maxAlternatives = 1
-  recognition.continuous = false
+  recognition.continuous = true
   activeAssistantRecognition = recognition
 
   recognition.onresult = (event) => {
-    if (receivedResult) {
+    for (
+      let index = Math.max(event.resultIndex, lastProcessedResultIndex);
+      index < event.results.length;
+      index += 1
+    ) {
+      const result = event.results[index]
+      if (!result.isFinal) {
+        continue
+      }
+      const transcript = result[0]?.transcript?.trim()
+      if (transcript) {
+        assistantRecognitionTranscript = [
+          assistantRecognitionTranscript,
+          transcript,
+        ].filter(Boolean).join(' ')
+      }
+      lastProcessedResultIndex = index + 1
+    }
+
+    if (!assistantRecognitionTranscript) {
       return
     }
-    receivedResult = true
-    const transcript = event.results[0]?.[0]?.transcript?.trim()
-    if (!transcript) {
-      addAssistantMessage('Не удалось распознать речь. Слушаю дальше.', 'assistant')
-      return
+    if (assistantRecognitionResultTimer !== undefined) {
+      window.clearTimeout(assistantRecognitionResultTimer)
     }
-    void processAssistantInput(transcript, 'voice').catch((error: unknown) => {
-      console.error('Ошибка голосовой команды:', error)
-      addAssistantMessage('Не удалось обработать голосовую команду. Слушаю дальше.', 'assistant', true)
-    })
+    assistantRecognitionResultTimer = window.setTimeout(() => {
+      assistantRecognitionResultTimer = undefined
+      const transcript = assistantRecognitionTranscript.trim()
+      assistantRecognitionTranscript = ''
+      const activeRecognition = activeAssistantRecognition
+      if (activeRecognition) {
+        activeAssistantRecognition = null
+        activeRecognition.onresult = null
+        activeRecognition.onerror = null
+        activeRecognition.onend = null
+        try {
+          activeRecognition.stop()
+        } catch (error) {
+          console.error('Не удалось завершить распознавание речи:', error)
+        }
+      }
+      void processAssistantInput(transcript, 'voice')
+        .catch((error: unknown) => {
+          console.error('Ошибка голосовой команды:', error)
+          addAssistantMessage(
+            'Не удалось обработать голосовую команду. Слушаю дальше.',
+            'assistant',
+            true,
+          )
+        })
+        .finally(scheduleAssistantRecognitionRestart)
+    }, 2500)
   }
   recognition.onerror = (event) => {
     if (event.error === 'no-speech' || event.error === 'aborted') {
