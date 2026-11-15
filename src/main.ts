@@ -62,6 +62,9 @@ let configuredHouseNames: Record<number, string> = {}
 let selectedLanguage: AppLanguage = 'ru'
 let appReady = false
 let pendingBusinessSetup = false
+let assistantBookingSubmitResolver:
+  | ((saved: boolean) => void)
+  | null = null
 
 type ToastType = 'error' | 'success' | 'warning'
 
@@ -777,6 +780,52 @@ app.innerHTML = `
   </section>
 </section>
 </main>
+  <div class="voice-assistant hidden-page" id="voiceAssistant">
+    <button
+      type="button"
+      class="voice-assistant-launcher"
+      id="voiceAssistantToggle"
+      aria-expanded="false"
+      aria-controls="voiceAssistantPanel"
+    >
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
+        <path d="M6.5 10.5v.7a5.5 5.5 0 0 0 11 0v-.7M12 16.7V21m-3 0h6" />
+      </svg>
+      Помощник
+    </button>
+    <section
+      class="voice-assistant-panel hidden-page"
+      id="voiceAssistantPanel"
+      aria-label="Голосовой помощник"
+    >
+      <header class="voice-assistant-header">
+        <div>
+          <strong>Помощник предпринимателя</strong>
+          <p>Команды обрабатываются на устройстве, без внешнего AI.</p>
+        </div>
+        <button type="button" class="close-button" id="voiceAssistantClose" aria-label="Закрыть помощника">×</button>
+      </header>
+      <div class="voice-assistant-messages" id="voiceAssistantMessages" aria-live="polite" aria-relevant="additions"></div>
+      <form class="voice-assistant-form" id="voiceAssistantForm">
+        <input
+          type="text"
+          id="voiceAssistantInput"
+          autocomplete="off"
+          placeholder="Например: добавь дом"
+          aria-label="Команда помощнику"
+        >
+        <button type="button" class="voice-assistant-mic" id="voiceAssistantMic" aria-label="Говорить команду">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z" />
+            <path d="M6.5 10.5v.7a5.5 5.5 0 0 0 11 0v-.7M12 16.7V21m-3 0h6" />
+          </svg>
+        </button>
+        <button type="submit" class="voice-assistant-send">Отправить</button>
+      </form>
+      <p class="voice-assistant-note">Распознавание речи зависит от браузера и может обрабатываться его службой.</p>
+    </section>
+  </div>
   <nav class="bottom-nav hidden-page">
   <button class="nav-button active" id="todayNav">
     <span class="nav-icon" aria-hidden="true">
@@ -1562,6 +1611,8 @@ const clientModePage =
   document.querySelector<HTMLElement>('#clientModePage')!
 const bottomNav =
   document.querySelector<HTMLElement>('.bottom-nav')!
+const assistantRoot =
+  document.querySelector<HTMLElement>('#voiceAssistant')!
 
 const calendarPage =
   document.querySelector<HTMLElement>('#calendarPage')!
@@ -1663,6 +1714,7 @@ function showTodayPage() {
   statisticsPage.classList.add('hidden-page')
   settingsPage.classList.add('hidden-page')
   bottomNav.classList.remove('hidden-page')
+  assistantRoot.classList.remove('hidden-page')
 
   todayNav.classList.add('active')
   calendarNav.classList.remove('active')
@@ -1680,6 +1732,7 @@ function showCalendarPage() {
   statisticsPage.classList.add('hidden-page')
   settingsPage.classList.add('hidden-page')
   bottomNav.classList.remove('hidden-page')
+  assistantRoot.classList.remove('hidden-page')
 
   todayNav.classList.remove('active')
   calendarNav.classList.add('active')
@@ -1699,6 +1752,7 @@ function showSearchPage() {
   statisticsPage.classList.add('hidden-page')
   settingsPage.classList.add('hidden-page')
   bottomNav.classList.remove('hidden-page')
+  assistantRoot.classList.remove('hidden-page')
 
   todayNav.classList.remove('active')
   calendarNav.classList.remove('active')
@@ -1716,6 +1770,7 @@ function showStatisticsPage() {
   statisticsPage.classList.remove('hidden-page')
   settingsPage.classList.add('hidden-page')
   bottomNav.classList.remove('hidden-page')
+  assistantRoot.classList.remove('hidden-page')
 
   todayNav.classList.remove('active')
   calendarNav.classList.remove('active')
@@ -1734,6 +1789,7 @@ function showSettingsPage() {
   statisticsPage.classList.add('hidden-page')
   settingsPage.classList.remove('hidden-page')
   bottomNav.classList.remove('hidden-page')
+  assistantRoot.classList.remove('hidden-page')
 
   todayNav.classList.remove('active')
   calendarNav.classList.remove('active')
@@ -1751,6 +1807,10 @@ function showRoleSelection() {
   statisticsPage.classList.add('hidden-page')
   settingsPage.classList.add('hidden-page')
   bottomNav.classList.add('hidden-page')
+  assistantRoot.classList.add('hidden-page')
+  voiceAssistantPanel.classList.add('hidden-page')
+  voiceAssistantToggle.setAttribute('aria-expanded', 'false')
+  resetAssistantPendingActions()
 }
 
 function showClientMode() {
@@ -1762,6 +1822,10 @@ function showClientMode() {
   statisticsPage.classList.add('hidden-page')
   settingsPage.classList.add('hidden-page')
   bottomNav.classList.add('hidden-page')
+  assistantRoot.classList.add('hidden-page')
+  voiceAssistantPanel.classList.add('hidden-page')
+  voiceAssistantToggle.setAttribute('aria-expanded', 'false')
+  resetAssistantPendingActions()
   clientPropertyDetails.classList.add('hidden-page')
   currentClientDetailId = null
   const today = new Date()
@@ -6046,6 +6110,9 @@ detailsBackdrop.addEventListener(
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault()
+  let bookingSaved = false
+
+  try {
 
   if (!startDateInput.value) {
     startDateInput.value = startInput.value.slice(0, 10)
@@ -6229,6 +6296,7 @@ form.addEventListener('submit', async (event) => {
   } else {
     await createBooking(booking)
   }
+    bookingSaved = true
     await refreshBookingViews()
 
     console.log('Бронь сохранена:', booking)
@@ -6243,4 +6311,939 @@ form.addEventListener('submit', async (event) => {
     saveBookingButton.textContent = 'Забронировать'
 
     showToast('Бронь сохранена!', 'success')
+  } finally {
+    assistantBookingSubmitResolver?.(bookingSaved)
+    assistantBookingSubmitResolver = null
+  }
+})
+
+type AssistantInputSource = 'voice' | 'text'
+type AssistantBookingStep = 'house' | 'guest' | 'start' | 'end' | 'price'
+
+interface AssistantBookingDraft {
+  step: AssistantBookingStep
+  houseId?: number
+  guestName?: string
+  startAt?: Date
+  endAt?: Date
+  totalPrice?: number
+  status: 'confirmed' | 'pending'
+}
+
+interface PendingAssistantAction {
+  execute: () => Promise<void>
+}
+
+interface AssistantSpeechAlternative {
+  transcript: string
+}
+
+interface AssistantSpeechEvent extends Event {
+  results: ArrayLike<ArrayLike<AssistantSpeechAlternative>>
+}
+
+interface AssistantSpeechErrorEvent extends Event {
+  error?: string
+}
+
+interface AssistantSpeechRecognition extends EventTarget {
+  lang: string
+  interimResults: boolean
+  maxAlternatives: number
+  onresult: ((event: AssistantSpeechEvent) => void) | null
+  onerror: ((event: AssistantSpeechErrorEvent) => void) | null
+  onend: (() => void) | null
+  start(): void
+}
+
+interface AssistantSpeechRecognitionConstructor {
+  new (): AssistantSpeechRecognition
+}
+
+const speechRecognitionWindow = window as Window & {
+  SpeechRecognition?: AssistantSpeechRecognitionConstructor
+  webkitSpeechRecognition?: AssistantSpeechRecognitionConstructor
+}
+const SpeechRecognition =
+  speechRecognitionWindow.SpeechRecognition ??
+  speechRecognitionWindow.webkitSpeechRecognition
+const voiceAssistantPanel =
+  document.querySelector<HTMLElement>('#voiceAssistantPanel')!
+const voiceAssistantToggle =
+  document.querySelector<HTMLButtonElement>('#voiceAssistantToggle')!
+const voiceAssistantClose =
+  document.querySelector<HTMLButtonElement>('#voiceAssistantClose')!
+const voiceAssistantMessages =
+  document.querySelector<HTMLDivElement>('#voiceAssistantMessages')!
+const voiceAssistantForm =
+  document.querySelector<HTMLFormElement>('#voiceAssistantForm')!
+const voiceAssistantInput =
+  document.querySelector<HTMLInputElement>('#voiceAssistantInput')!
+const voiceAssistantMic =
+  document.querySelector<HTMLButtonElement>('#voiceAssistantMic')!
+
+let pendingAssistantAction: PendingAssistantAction | null = null
+let assistantBookingDraft: AssistantBookingDraft | null = null
+let assistantHasIntroduced = false
+
+function resetAssistantPendingActions() {
+  if (pendingAssistantAction || assistantBookingDraft) {
+    addAssistantMessage(
+      'Незавершённая команда отменена при выходе из режима предпринимателя.',
+      'assistant',
+    )
+  }
+  pendingAssistantAction = null
+  assistantBookingDraft = null
+}
+
+function addAssistantMessage(
+  message: string,
+  author: 'assistant' | 'user',
+  speak = false,
+) {
+  const element = document.createElement('div')
+  element.className = `voice-assistant-message voice-assistant-message--${author}`
+  element.textContent = message
+  voiceAssistantMessages.append(element)
+  voiceAssistantMessages.scrollTop = voiceAssistantMessages.scrollHeight
+
+  if (speak && 'speechSynthesis' in window) {
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(message)
+    utterance.lang = 'ru-RU'
+    utterance.onerror = (event) => {
+      if (event.error !== 'interrupted' && event.error !== 'canceled') {
+        console.error('Не удалось озвучить ответ помощника:', event.error)
+      }
+    }
+    window.speechSynthesis.speak(utterance)
+  }
+}
+
+function normalizeAssistantText(value: string): string {
+  return value
+    .toLocaleLowerCase('ru-RU')
+    .replace(/ё/g, 'е')
+    .replace(/\bdobav(?:it)?\b/g, 'добавь')
+    .replace(/\bsozday\b/g, 'создай')
+    .replace(/\budal(?:it)?\b/g, 'удали')
+    .replace(/\bpereimen(?:uy|ovat)\b/g, 'переименуй')
+    .replace(/\bdom(?:ik)?\b/g, 'дом')
+    .replace(/\bbron(?:u|y)?\b/g, 'бронь')
+    .replace(/\bpodtverzhdayu\b/g, 'подтверждаю')
+    .replace(/\bda\b/g, 'да')
+    .replace(/\botmena\b/g, 'отмена')
+    .replace(/\bnet\b/g, 'нет')
+    .replace(/[!?.,;:]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function openVoiceAssistant() {
+  voiceAssistantPanel.classList.remove('hidden-page')
+  voiceAssistantToggle.setAttribute('aria-expanded', 'true')
+  if (assistantHasIntroduced) {
+    voiceAssistantInput.focus()
+    return
+  }
+  assistantHasIntroduced = true
+  const speechStatus = SpeechRecognition
+    ? 'Нажми на микрофон, чтобы говорить. Перед изменениями я повторю детали и попрошу голосовое подтверждение.'
+    : 'В этом браузере распознавание речи недоступно. Команды для поиска можно вводить текстом, а изменения выполнять обычными кнопками приложения.'
+  addAssistantMessage(`Привет! ${speechStatus} Скажи «помощь», чтобы услышать команды.`, 'assistant', true)
+  voiceAssistantInput.focus()
+}
+
+function closeVoiceAssistant() {
+  voiceAssistantPanel.classList.add('hidden-page')
+  voiceAssistantToggle.setAttribute('aria-expanded', 'false')
+}
+
+voiceAssistantToggle.addEventListener('click', () => {
+  if (voiceAssistantPanel.classList.contains('hidden-page')) {
+    openVoiceAssistant()
+  } else {
+    closeVoiceAssistant()
+  }
+})
+voiceAssistantClose.addEventListener('click', closeVoiceAssistant)
+
+function askForAssistantConfirmation(
+  summary: string,
+  execute: () => Promise<void>,
+) {
+  pendingAssistantAction = { execute }
+  addAssistantMessage(
+    `${summary}\nЕсли всё верно, скажи «подтверждаю». Для отмены скажи «отмена».`,
+    'assistant',
+    true,
+  )
+}
+
+const russianMonthNumbers: Array<[RegExp, number]> = [
+  [/январ/, 1],
+  [/феврал/, 2],
+  [/март/, 3],
+  [/апрел/, 4],
+  [/ма[йя]/, 5],
+  [/июн/, 6],
+  [/июл/, 7],
+  [/август/, 8],
+  [/сентябр/, 9],
+  [/октябр/, 10],
+  [/ноябр/, 11],
+  [/декабр/, 12],
+]
+
+function parseAssistantDate(
+  value: string,
+  defaultYear?: number,
+  defaultHour = 14,
+): Date | null {
+  const normalized = value.toLocaleLowerCase('ru-RU').replace(/ё/g, 'е')
+  const now = new Date()
+  const timeMatch = normalized.match(/(?:в\s*)?(\d{1,2})[:.](\d{2})/)
+  const hourWordMatch = normalized.match(/(?:^|\s)в\s+(\d{1,2})\s*(?:час(?:а|ов)?)(?:\s|$)/)
+  const hour = timeMatch
+    ? Number(timeMatch[1])
+    : hourWordMatch
+      ? Number(hourWordMatch[1])
+      : defaultHour
+  const minute = timeMatch ? Number(timeMatch[2]) : 0
+  if (hour > 23 || minute > 59) {
+    return null
+  }
+  let year = defaultYear ?? now.getFullYear()
+  let month: number | undefined
+  let day: number | undefined
+  let explicitYear = false
+
+  if (/послезавтра/.test(normalized)) {
+    const date = new Date(now)
+    date.setDate(date.getDate() + 2)
+    date.setHours(hour, minute, 0, 0)
+    return date
+  }
+  if (/завтра/.test(normalized)) {
+    const date = new Date(now)
+    date.setDate(date.getDate() + 1)
+    date.setHours(hour, minute, 0, 0)
+    return date
+  }
+  if (/сегодня/.test(normalized)) {
+    const date = new Date(now)
+    date.setHours(hour, minute, 0, 0)
+    return date
+  }
+
+  const isoDate = normalized.match(/(\d{4})-(\d{1,2})-(\d{1,2})/)
+  const numericDate = normalized.match(/(\d{1,2})[./-](\d{1,2})(?:[./-](\d{2,4}))?/)
+  const monthDate = normalized.match(
+    /(\d{1,2})(?:-?(?:го|ое|е|ый))?\s+([а-я]+)/,
+  )
+
+  if (isoDate) {
+    year = Number(isoDate[1])
+    month = Number(isoDate[2])
+    day = Number(isoDate[3])
+    explicitYear = true
+  } else if (numericDate) {
+    day = Number(numericDate[1])
+    month = Number(numericDate[2])
+    if (numericDate[3]) {
+      year = Number(numericDate[3])
+      if (year < 100) {
+        year += 2000
+      }
+      explicitYear = true
+    }
+  } else if (monthDate) {
+    day = Number(monthDate[1])
+    month = russianMonthNumbers.find(([pattern]) =>
+      pattern.test(monthDate[2]),
+    )?.[1]
+    const explicitYearMatch = normalized.match(/(20\d{2})/)
+    if (explicitYearMatch) {
+      year = Number(explicitYearMatch[1])
+      explicitYear = true
+    }
+  } else {
+    return null
+  }
+
+  if (
+    !month ||
+    !day ||
+    day < 1 ||
+    day > 31 ||
+    month < 1 ||
+    month > 12
+  ) {
+    return null
+  }
+
+  let date = new Date(year, month - 1, day, hour, minute, 0, 0)
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null
+  }
+  if (!explicitYear && !defaultYear && date < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
+    date = new Date(year + 1, month - 1, day, hour, minute, 0, 0)
+  }
+  return date
+}
+
+function parseAssistantHouseId(value: string): number | null {
+  const normalized = normalizeAssistantText(value)
+  const houseMatch = normalized.match(/дом\s*(\d+|[а-я]+)/)
+  const numberMatch = normalized.match(/(\d+)/)
+  const spokenNumber = houseMatch?.[1] ?? numberMatch?.[1] ??
+    normalized.match(/[а-я]+/)?.[0]
+  if (!spokenNumber) {
+    return null
+  }
+  const numberWords: Record<string, number> = {
+    один: 1,
+    одна: 1,
+    одно: 1,
+    два: 2,
+    две: 2,
+    три: 3,
+    четыре: 4,
+    пять: 5,
+    шесть: 6,
+    семь: 7,
+    восемь: 8,
+    девять: 9,
+    десять: 10,
+  }
+  const houseId = Number(spokenNumber) || numberWords[spokenNumber]
+  return Number.isSafeInteger(houseId) && houseId > 0 ? houseId : null
+}
+
+function parseAssistantPrice(value: string): number | null {
+  const normalized = normalizeAssistantText(value)
+  const amountMatch = normalized.match(/(\d[\d\s]*?)\s*(тыс|тысяч|тысячи)?(?:\s|$)/)
+  if (amountMatch) {
+    const amount = Number(amountMatch[1].replace(/\s/g, ''))
+    const price = amountMatch[2] ? amount * 1000 : amount
+    return Number.isSafeInteger(price) && price > 0 ? price : null
+  }
+
+  const numberWords: Record<string, number> = {
+    ноль: 0,
+    один: 1,
+    одна: 1,
+    одно: 1,
+    два: 2,
+    две: 2,
+    три: 3,
+    четыре: 4,
+    пять: 5,
+    шесть: 6,
+    семь: 7,
+    восемь: 8,
+    девять: 9,
+    десять: 10,
+    одиннадцать: 11,
+    двенадцать: 12,
+    тринадцать: 13,
+    четырнадцать: 14,
+    пятнадцать: 15,
+    шестнадцать: 16,
+    семнадцать: 17,
+    восемнадцать: 18,
+    девятнадцать: 19,
+    двадцать: 20,
+    тридцать: 30,
+    сорок: 40,
+    пятьдесят: 50,
+    шестьдесят: 60,
+    семьдесят: 70,
+    восемьдесят: 80,
+    девяносто: 90,
+    сто: 100,
+    двести: 200,
+    триста: 300,
+    четыреста: 400,
+    пятьсот: 500,
+    шестьсот: 600,
+    семьсот: 700,
+    восемьсот: 800,
+    девятьсот: 900,
+  }
+  let amount = 0
+  let current = 0
+  for (const word of normalized.split(/[^а-я]+/)) {
+    if (
+      !word ||
+      ['цена', 'стоимость', 'стоит', 'драм', 'драма', 'драмов', 'армянских'].includes(word)
+    ) {
+      continue
+    }
+    if (numberWords[word] !== undefined) {
+      current += numberWords[word]
+    } else if (/^тысяч/.test(word)) {
+      amount += (current || 1) * 1000
+      current = 0
+    } else if (/^миллион/.test(word)) {
+      amount += (current || 1) * 1_000_000
+      current = 0
+    } else {
+      return null
+    }
+  }
+  const price = amount + current
+  return Number.isSafeInteger(price) && price > 0 ? price : null
+}
+
+function formatAssistantDate(date: Date): string {
+  return date.toLocaleString(getLanguageLocale(selectedLanguage), {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+function nextAssistantBookingQuestion(draft: AssistantBookingDraft) {
+  const questions: Record<AssistantBookingStep, string> = {
+    house: 'Какой дом? Назови номер, например «дом 2».',
+    guest: 'Как зовут гостя? Назови имя.',
+    start: 'Когда заезд? Например: «20 ноября в 14:00» или «завтра».',
+    end: 'Когда выезд? Например: «22 ноября в 11:00».',
+    price: 'Какая полная стоимость? Назови сумму цифрами или скажи, например, «80 тысяч».',
+  }
+  addAssistantMessage(questions[draft.step], 'assistant', true)
+}
+
+function continueAssistantBookingDraft(value: string) {
+  const draft = assistantBookingDraft
+  if (!draft) {
+    return
+  }
+
+  if (draft.step === 'house') {
+    const houseId = parseAssistantHouseId(value)
+    if (!houseId || houseId > configuredHouseCount) {
+      addAssistantMessage(
+        `Не понял номер дома. Укажи номер от 1 до ${configuredHouseCount}.`,
+        'assistant',
+        true,
+      )
+      return
+    }
+    draft.houseId = houseId
+    draft.step = 'guest'
+  } else if (draft.step === 'guest') {
+    const guestName = value
+      .replace(/^(?:гость|клиент|имя|для)\s*/i, '')
+      .trim()
+    if (guestName.length < 2 || guestName.length > 100) {
+      addAssistantMessage('Назови имя гостя длиной от 2 до 100 символов.', 'assistant', true)
+      return
+    }
+    draft.guestName = guestName
+    draft.step = 'start'
+  } else if (draft.step === 'start') {
+    const startAt = parseAssistantDate(value)
+    if (!startAt) {
+      addAssistantMessage('Не распознал дату заезда. Назови её, например: «20 ноября в 14:00».', 'assistant', true)
+      return
+    }
+    if (startAt <= new Date()) {
+      addAssistantMessage('Время заезда уже прошло. Назови будущую дату и время.', 'assistant', true)
+      return
+    }
+    draft.startAt = startAt
+    draft.step = 'end'
+  } else if (draft.step === 'end') {
+    let endAt = parseAssistantDate(value, draft.startAt?.getFullYear(), 11)
+    if (!endAt) {
+      addAssistantMessage('Не распознал дату выезда. Назови её, например: «22 ноября в 11:00».', 'assistant', true)
+      return
+    }
+    if (
+      draft.startAt &&
+      endAt <= draft.startAt &&
+      endAt.getMonth() < draft.startAt.getMonth()
+    ) {
+      endAt = parseAssistantDate(
+        value,
+        draft.startAt.getFullYear() + 1,
+        11,
+      ) ?? endAt
+    }
+    if (draft.startAt && endAt <= draft.startAt) {
+      addAssistantMessage('Выезд должен быть позже заезда. Назови дату выезда ещё раз.', 'assistant', true)
+      return
+    }
+    draft.endAt = endAt
+    draft.step = 'price'
+  } else {
+    const totalPrice = parseAssistantPrice(value)
+    if (!totalPrice) {
+      addAssistantMessage('Не распознал стоимость. Скажи сумму, например «80 тысяч» или «80000».', 'assistant', true)
+      return
+    }
+    draft.totalPrice = totalPrice
+
+    if (
+      draft.houseId === undefined ||
+      !draft.guestName ||
+      !draft.startAt ||
+      !draft.endAt
+    ) {
+      throw new Error('Голосовой черновик брони заполнен не полностью.')
+    }
+
+    const statusText =
+      draft.status === 'pending' ? 'предварительная бронь' : 'подтверждённая бронь'
+    const summary =
+      `Создать ${statusText}: ${getHouseName(draft.houseId)}, гость ${draft.guestName}, ` +
+      `заезд ${formatAssistantDate(draft.startAt)}, выезд ${formatAssistantDate(draft.endAt)}, ` +
+      `стоимость ${draft.totalPrice.toLocaleString(getLanguageLocale(selectedLanguage))} ֏, один гость.`
+
+    askForAssistantConfirmation(summary, async () => {
+      const selectedHouseInput =
+        form.elements.namedItem('house') as HTMLSelectElement
+      const guestNameInput =
+        form.elements.namedItem('guestName') as HTMLInputElement
+      const phoneInput =
+        form.elements.namedItem('phone') as HTMLInputElement
+      const guestCountInput =
+        form.elements.namedItem('guestCount') as HTMLInputElement
+      const commentInput =
+        form.elements.namedItem('comment') as HTMLTextAreaElement
+      const rentalTypeInput =
+        form.querySelector<HTMLInputElement>('input[name="rentalType"][value="overnight"]')!
+      const pendingButton =
+        document.querySelector<HTMLButtonElement>('#savePendingButton')!
+
+      editingBookingId = null
+      form.reset()
+      startDateInput.min = formatDateTimeLocal(new Date()).slice(0, 10)
+      endDateInput.removeAttribute('min')
+      endDateInput.removeAttribute('max')
+      selectedHouseInput.value = String(draft.houseId)
+      guestNameInput.value = draft.guestName!
+      phoneInput.value = ''
+      guestCountInput.value = '1'
+      commentInput.value = ''
+      priceInput.value = String(draft.totalPrice)
+      paidInput.value = '0'
+      rentalTypeInput.checked = true
+      startInput.value = formatDateTimeLocal(draft.startAt!)
+      endInput.value = formatDateTimeLocal(draft.endAt!)
+      setVisibleDateTimeValues()
+      updateRemaining()
+      saveBookingButton.textContent = 'Забронировать'
+      modal.classList.remove('hidden')
+      assistantBookingDraft = null
+
+      if (!form.reportValidity()) {
+        throw new Error('Заполненные данные брони не прошли проверку формы.')
+      }
+
+      const saved = new Promise<boolean>((resolve) => {
+        assistantBookingSubmitResolver = resolve
+      })
+      form.requestSubmit(draft.status === 'pending' ? pendingButton : saveBookingButton)
+      if (await saved) {
+        addAssistantMessage('Бронь сохранена.', 'assistant', true)
+      } else {
+        addAssistantMessage(
+          'Не удалось сохранить бронь. Проверь уведомление приложения и исправь данные.',
+          'assistant',
+          true,
+        )
+      }
+    })
+    return
+  }
+
+  nextAssistantBookingQuestion(draft)
+}
+
+async function addHouseFromAssistant() {
+  if (!Number.isSafeInteger(configuredHouseCount + 1)) {
+    throw new Error('Достигнут предел количества домов.')
+  }
+  configuredHouseCount += 1
+  await setHouseCount(configuredHouseCount)
+  renderHouseOptions(configuredHouseCount)
+  renderSearchHouseOptions()
+  updateHouseSettings()
+  await refreshPropertyProfileEditor()
+  await refreshBookingViews()
+}
+
+async function renameHouseFromAssistant(houseId: number, name: string) {
+  if (houseId < 1 || houseId > configuredHouseCount || !name.trim()) {
+    throw new Error('Проверь номер дома и его новое название.')
+  }
+  await setHouseName(houseId, name.trim())
+  configuredHouseNames[houseId] = name.trim()
+  updateHouseSettings()
+  renderHouseOptions(Number(houseSelect.value))
+  renderSearchHouseOptions()
+  await refreshPropertyProfileEditor()
+  await refreshBookingViews()
+}
+
+async function removeHouseFromAssistant(houseId: number) {
+  if (configuredHouseCount <= 1 || houseId < 1 || houseId > configuredHouseCount) {
+    throw new Error('Нельзя удалить этот дом. В приложении должен остаться хотя бы один дом.')
+  }
+  const newHouseCount = configuredHouseCount - 1
+  await removeHouseAndBookings(houseId, newHouseCount)
+  configuredHouseCount = newHouseCount
+  configuredHouseNames = await getHouseNames()
+  renderHouseOptions()
+  renderSearchHouseOptions()
+  updateHouseSettings()
+  await refreshPropertyProfileEditor()
+  await refreshBookingViews()
+}
+
+async function processAssistantInput(
+  rawInput: string,
+  source: AssistantInputSource,
+) {
+  if (assistantRoot.classList.contains('hidden-page')) {
+    return
+  }
+  const input = normalizeAssistantText(rawInput)
+  if (!input) {
+    return
+  }
+  addAssistantMessage(rawInput.trim(), 'user')
+
+  if (pendingAssistantAction) {
+    if (/(?:^|\s)(отмена|отмени|отменить|нет|не надо|стоп)(?:\s|$)/.test(input)) {
+      pendingAssistantAction = null
+      assistantBookingDraft = null
+      addAssistantMessage('Отменила. Ничего не изменено.', 'assistant', true)
+      return
+    }
+    if (/(?:^|\s)(подтверждаю|подтвердить|да|выполняй|согласен|согласна)(?:\s|$)/.test(input)) {
+      if (source !== 'voice') {
+        addAssistantMessage(
+          SpeechRecognition
+            ? 'Для подтверждения включи микрофон и скажи «подтверждаю».'
+            : 'Голосовое подтверждение недоступно в этом браузере. Действие не выполнено; используй обычные кнопки приложения.',
+          'assistant',
+          true,
+        )
+        return
+      }
+      const action = pendingAssistantAction
+      pendingAssistantAction = null
+      try {
+        await action.execute()
+      } catch (error) {
+        console.error('Не удалось выполнить команду помощника:', error)
+        const detail = error instanceof Error ? ` ${error.message}` : ''
+        addAssistantMessage(`Не удалось выполнить действие.${detail}`, 'assistant', true)
+      }
+      return
+    }
+    addAssistantMessage(
+      'Скажи «подтверждаю» голосом или «отмена». Пока жду ответа, другую команду не выполняю.',
+      'assistant',
+      true,
+    )
+    return
+  }
+
+  if (assistantBookingDraft) {
+    continueAssistantBookingDraft(rawInput.trim())
+    return
+  }
+
+  if (/^(помощь|что ты умеешь|команды)$/.test(input)) {
+    addAssistantMessage(
+      'Пока понимаю команды на русском:\n• «добавь дом»\n• «переименуй дом 2 в Дача»\n• «удали дом 2»\n• «создай бронь» или «создай предварительную бронь» — дальше задам вопросы\n• «удали бронь Анна»\n• «покажи дома», «покажи брони на сегодня», «найди бронь Анна»\nПеред изменением я повторю данные; подтверждение нужно сказать голосом.',
+      'assistant',
+      true,
+    )
+    return
+  }
+
+  if (/^(?:покажи|список|сколько)\s+(?:мои\s+)?дом(?:а|ов)?(?:\s|$)/.test(input)) {
+    if (configuredHouseCount === 0) {
+      addAssistantMessage('Дома ещё не настроены.', 'assistant', true)
+      return
+    }
+    const houseList = getHouseIds()
+      .map((houseId) => `${houseId}: ${getHouseName(houseId)}`)
+      .join('\n')
+    addAssistantMessage(`Всего домов: ${configuredHouseCount}.\n${houseList}`, 'assistant', true)
+    return
+  }
+
+  if (/^(?:покажи|список)\s+брони(?:\s+на\s+сегодня)?$/.test(input)) {
+    const now = new Date()
+    const startOfToday = new Date(now)
+    startOfToday.setHours(0, 0, 0, 0)
+    const startOfTomorrow = new Date(startOfToday)
+    startOfTomorrow.setDate(startOfTomorrow.getDate() + 1)
+    const showTodayOnly = /на сегодня/.test(input)
+    const bookings = (await getAllBookings())
+      .filter((booking) =>
+        (booking.status ?? 'confirmed') !== 'expired' &&
+        (!showTodayOnly ||
+          (new Date(booking.startAt) < startOfTomorrow &&
+            new Date(booking.endAt) > startOfToday)),
+      )
+      .sort((left, right) => left.startAt.localeCompare(right.startAt))
+      .slice(0, 8)
+    addAssistantMessage(
+      bookings.length
+        ? bookings.map((booking) =>
+          `${getHouseName(booking.houseId)} — ${booking.guestName}, ` +
+          `${formatAssistantDate(new Date(booking.startAt))}, ` +
+          `${booking.status === 'pending' ? 'предварительная' : 'подтверждённая'}`,
+        ).join('\n')
+        : 'Активных броней нет.',
+      'assistant',
+      true,
+    )
+    return
+  }
+
+  if (/(?:создай|создать|добавь|добавить|забронируй|сделай)/.test(input) && /брон/.test(input)) {
+    assistantBookingDraft = {
+      step: 'house',
+      status: /предварительн/.test(input) ? 'pending' : 'confirmed',
+    }
+    addAssistantMessage(
+      'Начинаю оформление. Для подтверждённой брони сначала проверю пересечения по времени.',
+      'assistant',
+      true,
+    )
+    nextAssistantBookingQuestion(assistantBookingDraft)
+    return
+  }
+
+  const renameMatch = input.match(
+    /(?:переименуй|переименовать|назови)\s+дом\s*(\d+|[а-я]+)\s+(?:в|на)\s+(.+)/,
+  )
+  if (renameMatch) {
+    const houseId = parseAssistantHouseId(`дом ${renameMatch[1]}`)
+    const name = renameMatch[2].trim().replace(/^["«]|["»]$/g, '')
+    if (
+      !houseId ||
+      houseId < 1 ||
+      houseId > configuredHouseCount ||
+      name.length < 2 ||
+      name.length > 60
+    ) {
+      addAssistantMessage('Не понял дом или новое название. Например: «переименуй дом 2 в Дача».', 'assistant', true)
+      return
+    }
+    askForAssistantConfirmation(
+      `Переименовать «${getHouseName(houseId)}» в «${name}»?`,
+      async () => {
+        await renameHouseFromAssistant(houseId, name)
+        addAssistantMessage(`Дом переименован: ${name}.`, 'assistant', true)
+      },
+    )
+    return
+  }
+
+  if (/(?:добавь|добавить|создай|создать)\s+дом/.test(input)) {
+    if (configuredHouseCount === 0) {
+      addAssistantMessage('Сначала настрой количество домов через экран выбора роли.', 'assistant', true)
+      return
+    }
+    const newHouseId = configuredHouseCount + 1
+    askForAssistantConfirmation(
+      `Добавить дом ${newHouseId}?`,
+      async () => {
+        if (configuredHouseCount + 1 !== newHouseId) {
+          throw new Error('Список домов изменился. Проверь его и повтори команду.')
+        }
+        await addHouseFromAssistant()
+        addAssistantMessage(`Добавлен дом ${getHouseName(newHouseId)}.`, 'assistant', true)
+      },
+    )
+    return
+  }
+
+  const removeHouseMatch = input.match(/(?:удали|удалить)\s+дом\s*(\d+|[а-я]+)/)
+  if (removeHouseMatch) {
+    const houseId = parseAssistantHouseId(`дом ${removeHouseMatch[1]}`)
+    if (
+      !houseId ||
+      houseId < 1 ||
+      houseId > configuredHouseCount ||
+      configuredHouseCount <= 1
+    ) {
+      addAssistantMessage('Проверь номер дома. В приложении должен остаться хотя бы один дом.', 'assistant', true)
+      return
+    }
+    const houseBookings = (await getAllBookings()).filter(
+      (booking) => booking.houseId === houseId,
+    )
+    const impact = houseBookings.length
+      ? ` Вместе с домом будут удалены ${houseBookings.length} связанных броней и их данные.`
+      : ''
+    askForAssistantConfirmation(
+      `Удалить дом «${getHouseName(houseId)}»?${impact}`,
+      async () => {
+        const latestBookings = (await getAllBookings()).filter(
+          (booking) => booking.houseId === houseId,
+        )
+        const expectedIds = houseBookings.map((booking) => booking.id).sort()
+        const latestIds = latestBookings.map((booking) => booking.id).sort()
+        if (expectedIds.join('|') !== latestIds.join('|')) {
+          throw new Error('Брони дома изменились. Дом не удалён; проверь данные и повтори команду.')
+        }
+        await removeHouseFromAssistant(houseId)
+        addAssistantMessage('Дом удалён.', 'assistant', true)
+      },
+    )
+    return
+  }
+
+  const deleteBookingMatch = input.match(
+    /(?:удали|удалить|отмени|отменить)\s+брон(?:ь|ю|и)?\s*(.*)/,
+  )
+  if (deleteBookingMatch) {
+    const guestQuery = deleteBookingMatch[1].trim()
+    if (guestQuery.length < 2) {
+      addAssistantMessage('Назови имя гостя из брони, например: «удали бронь Анна».', 'assistant', true)
+      return
+    }
+    const bookings = await getAllBookings()
+    const matches = bookings.filter((booking) =>
+      booking.guestName.toLocaleLowerCase('ru-RU').includes(guestQuery),
+    )
+    if (matches.length === 0) {
+      addAssistantMessage(`Не нашла бронь гостя «${guestQuery}».`, 'assistant', true)
+      return
+    }
+    if (matches.length > 1) {
+      addAssistantMessage(
+        `Нашла несколько броней. Назови имя точнее:\n${matches.slice(0, 5).map((booking) =>
+          `${booking.guestName} — ${getHouseName(booking.houseId)}, ${formatAssistantDate(new Date(booking.startAt))}`,
+        ).join('\n')}`,
+        'assistant',
+        true,
+      )
+      return
+    }
+    const booking = matches[0]
+    askForAssistantConfirmation(
+      `Удалить бронь гостя ${booking.guestName}, ${getHouseName(booking.houseId)}, ` +
+      `${formatAssistantDate(new Date(booking.startAt))} — ${formatAssistantDate(new Date(booking.endAt))}, ` +
+      `включая записанные оплаты и фото квитанций?`,
+      async () => {
+        const latestBooking = (await getAllBookings()).find(
+          (item) => item.id === booking.id,
+        )
+        if (!latestBooking || latestBooking.updatedAt !== booking.updatedAt) {
+          throw new Error('Данные брони изменились. Бронь не удалена; найди её снова и повтори команду.')
+        }
+        await deleteBooking(booking.id)
+        await refreshBookingViews()
+        addAssistantMessage('Бронь удалена.', 'assistant', true)
+      },
+    )
+    return
+  }
+
+  const findBookingMatch = input.match(
+    /^(?:найди|покажи|информация\s+о)\s+(?:бронь\s+)?(.+)$/,
+  )
+  if (findBookingMatch) {
+    const guestQuery = findBookingMatch[1].trim()
+    const matches = (await getAllBookings()).filter((booking) =>
+      booking.guestName.toLocaleLowerCase('ru-RU').includes(guestQuery),
+    )
+    addAssistantMessage(
+      matches.length
+        ? matches.slice(0, 5).map((booking) =>
+          `${booking.guestName} — ${getHouseName(booking.houseId)}, ` +
+          `${formatAssistantDate(new Date(booking.startAt))} — ${formatAssistantDate(new Date(booking.endAt))}, ` +
+          `${booking.status === 'pending' ? 'предварительная' : 'подтверждённая'}, ` +
+          `${booking.totalPrice.toLocaleString(getLanguageLocale(selectedLanguage))} ֏`,
+        ).join('\n')
+        : `Не нашла бронь по запросу «${guestQuery}».`,
+      'assistant',
+      true,
+    )
+    return
+  }
+
+  addAssistantMessage('Не поняла команду. Скажи «помощь», чтобы услышать список примеров.', 'assistant', true)
+}
+
+voiceAssistantForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  const message = voiceAssistantInput.value.trim()
+  voiceAssistantInput.value = ''
+  void processAssistantInput(message, 'text').catch((error: unknown) => {
+    console.error('Ошибка команды голосового помощника:', error)
+    addAssistantMessage('Не удалось обработать команду. Попробуй ещё раз.', 'assistant', true)
+  })
+})
+
+voiceAssistantMic.addEventListener('click', () => {
+  if (!SpeechRecognition) {
+    addAssistantMessage(
+      'Распознавание голоса недоступно в этом браузере. Попробуй Chrome на Android/компьютере; изменения можно пока выполнять обычными кнопками приложения.',
+      'assistant',
+      true,
+    )
+    return
+  }
+
+  const recognition = new SpeechRecognition()
+  recognition.lang = 'ru-RU'
+  recognition.interimResults = false
+  recognition.maxAlternatives = 1
+  voiceAssistantMic.classList.add('is-listening')
+  voiceAssistantMic.disabled = true
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.cancel()
+  }
+  recognition.onresult = (event) => {
+    const transcript = event.results[0]?.[0]?.transcript?.trim()
+    if (!transcript) {
+      addAssistantMessage('Не удалось распознать речь. Попробуй ещё раз.', 'assistant', true)
+      return
+    }
+    voiceAssistantInput.value = ''
+    void processAssistantInput(transcript, 'voice').catch((error: unknown) => {
+      console.error('Ошибка голосовой команды:', error)
+      addAssistantMessage('Не удалось обработать голосовую команду.', 'assistant', true)
+    })
+  }
+  recognition.onerror = (event) => {
+    const reason = event.error === 'not-allowed'
+      ? 'Разреши доступ к микрофону в браузере.'
+      : event.error === 'no-speech'
+        ? 'Речь не услышала. Попробуй сказать команду ещё раз.'
+        : 'Не удалось распознать речь. Проверь подключение и настройки браузера.'
+    addAssistantMessage(reason, 'assistant', true)
+  }
+  recognition.onend = () => {
+    voiceAssistantMic.classList.remove('is-listening')
+    voiceAssistantMic.disabled = false
+  }
+  try {
+    recognition.start()
+  } catch (error) {
+    voiceAssistantMic.classList.remove('is-listening')
+    voiceAssistantMic.disabled = false
+    console.error('Не удалось запустить распознавание речи:', error)
+    addAssistantMessage('Не удалось включить микрофон. Попробуй ещё раз.', 'assistant', true)
+  }
 })

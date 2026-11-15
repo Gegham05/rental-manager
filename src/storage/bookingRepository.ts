@@ -170,6 +170,9 @@ export async function removeHouseAndBookings(
   const receiptIndex = transaction
     .objectStore(RECEIPT_STORE)
     .index('bookingId')
+  const paymentIndex = transaction
+    .objectStore(PAYMENT_STORE)
+    .index('bookingId')
   const houseStore = transaction.objectStore(HOUSE_STORE)
   const requestStore = transaction.objectStore(GUEST_REQUEST_STORE)
   let cursor = await bookingStore.openCursor()
@@ -179,6 +182,10 @@ export async function removeHouseAndBookings(
       const receiptIds = await receiptIndex.getAllKeys(cursor.value.id)
       for (const receiptId of receiptIds) {
         await transaction.objectStore(RECEIPT_STORE).delete(receiptId)
+      }
+      const paymentIds = await paymentIndex.getAllKeys(cursor.value.id)
+      for (const paymentId of paymentIds) {
+        await transaction.objectStore(PAYMENT_STORE).delete(paymentId)
       }
       await cursor.delete()
     } else if (cursor.value.houseId > houseId) {
@@ -332,11 +339,14 @@ export async function updateBooking(booking: Booking): Promise<void> {
 export async function deleteBooking(id: string): Promise<void> {
   const db = await dbPromise
   const transaction = db.transaction(
-    [BOOKING_STORE, RECEIPT_STORE, GUEST_REQUEST_STORE],
+    [BOOKING_STORE, RECEIPT_STORE, GUEST_REQUEST_STORE, PAYMENT_STORE],
     'readwrite',
   )
   const bookingStore = transaction.objectStore(BOOKING_STORE)
   const requestStore = transaction.objectStore(GUEST_REQUEST_STORE)
+  const paymentIndex = transaction
+    .objectStore(PAYMENT_STORE)
+    .index('bookingId')
   const booking = await bookingStore.get(id) as Booking | undefined
   await bookingStore.delete(id)
   if (booking?.guestRequestId) {
@@ -362,6 +372,10 @@ export async function deleteBooking(id: string): Promise<void> {
     .getAllKeys(id)
   for (const receiptId of receipts) {
     await transaction.objectStore(RECEIPT_STORE).delete(receiptId)
+  }
+  const paymentIds = await paymentIndex.getAllKeys(id)
+  for (const paymentId of paymentIds) {
+    await transaction.objectStore(PAYMENT_STORE).delete(paymentId)
   }
   await transaction.done
 }
