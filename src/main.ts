@@ -357,6 +357,9 @@ app.innerHTML = `
         aria-label="Сменить язык"
         title="Сменить язык"
       ></button>
+      <button type="button" class="install-app-button" id="installAppButton">
+        Установить приложение
+      </button>
     </header>
     <div class="role-selection-options">
       <button type="button" class="role-option role-option--business" id="businessRoleButton" disabled>
@@ -370,6 +373,7 @@ app.innerHTML = `
         <span class="role-option-description">Найти жильё и оформить бронирование</span>
       </button>
     </div>
+    <p class="startup-error" id="startupError" role="alert" hidden></p>
   </main>
   <main class="app hidden-page client-mode-page" id="clientModePage">
     <header class="client-mode-header">
@@ -658,7 +662,7 @@ app.innerHTML = `
   <section class="backup-section">
     <h2>Резервная копия</h2>
     <p>
-      Сохраните копию бронирований, заявок и настроек на устройство.
+      Данные хранятся только в браузере этого устройства. Сохраняйте резервную копию регулярно: очистка данных браузера может удалить бронирования, оплаты и расходы.
     </p>
     <p class="backup-status" id="backupStatus">
       Последняя копия: —
@@ -1234,6 +1238,7 @@ async function changeLanguage(language: string) {
 
   const previousLanguage = selectedLanguage
   selectedLanguage = language
+  document.documentElement.lang = language
   await setAppLanguage(language)
   updateLanguageButtons()
   translateDom()
@@ -1530,6 +1535,10 @@ updateLanguageButtons()
     document.querySelector<HTMLElement>('#todayPage')!
 const roleSelectionPage =
   document.querySelector<HTMLElement>('#roleSelectionPage')!
+const startupError =
+  document.querySelector<HTMLElement>('#startupError')!
+const installAppButton =
+  document.querySelector<HTMLButtonElement>('#installAppButton')!
 const clientModePage =
   document.querySelector<HTMLElement>('#clientModePage')!
 const bottomNav =
@@ -1561,6 +1570,55 @@ const settingsNav =
 
 const statisticsNav =
   document.querySelector<HTMLButtonElement>('#statisticsNav')!
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+}
+
+let deferredInstallPrompt: BeforeInstallPromptEvent | null = null
+
+if (window.matchMedia('(display-mode: standalone)').matches) {
+  installAppButton.hidden = true
+}
+
+window.addEventListener('beforeinstallprompt', (event: Event) => {
+  event.preventDefault()
+  deferredInstallPrompt = event as BeforeInstallPromptEvent
+  installAppButton.textContent = translateText(
+    'Установить приложение',
+    selectedLanguage,
+  )
+})
+
+installAppButton.addEventListener('click', async () => {
+  if (!deferredInstallPrompt) {
+    const instructions = /iphone|ipad|ipod/i.test(navigator.userAgent)
+      ? 'Чтобы установить приложение, в Safari нажмите «Поделиться», затем «На экран Домой».'
+      : 'Откройте меню браузера и выберите «Установить приложение» или «Добавить на главный экран».'
+    showToast(instructions, 'warning')
+    return
+  }
+
+  const installPrompt = deferredInstallPrompt
+  deferredInstallPrompt = null
+  try {
+    await installPrompt.prompt()
+    const choice = await installPrompt.userChoice
+    if (choice.outcome === 'accepted') {
+      installAppButton.hidden = true
+    }
+  } catch (error) {
+    console.error('Не удалось открыть установку приложения:', error)
+    showToast('Не удалось начать установку. Попробуйте через меню браузера.')
+  }
+})
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null
+  installAppButton.hidden = true
+  showToast('Приложение установлено.', 'success')
+})
 
 const todayDate =
   document.querySelector<HTMLElement>('#todayDate')!
@@ -5464,6 +5522,7 @@ async function initializeHouseConfiguration() {
   if (savedLanguage) {
     selectedLanguage = savedLanguage
   }
+  document.documentElement.lang = selectedLanguage
   updateLanguageButtons()
   translateDom()
   updateClientDestinationOptions()
@@ -5522,9 +5581,21 @@ async function initializeHouseConfiguration() {
   appReady = true
   businessRoleButton.disabled = false
   clientRoleButton.disabled = false
+  if (configuredHouseCount > 0) {
+    showTodayPage()
+  }
 }
 
-void initializeHouseConfiguration()
+void initializeHouseConfiguration().catch((error: unknown) => {
+  console.error('Не удалось запустить локальное приложение:', error)
+  startupError.textContent = translateMessage(
+    error instanceof Error
+      ? `Не удалось загрузить локальные данные: ${error.message}`
+      : 'Не удалось загрузить локальные данные. Перезагрузите страницу.',
+    selectedLanguage,
+  )
+  startupError.hidden = false
+})
 
 function refreshHouseOccupancyWhenVisible() {
   if (

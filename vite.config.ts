@@ -7,14 +7,18 @@ export default defineConfig({
       registerType: 'autoUpdate',
 
       manifest: {
+        id: '/',
         name: 'Rental Manager',
         short_name: 'Rental',
         description: 'Управление бронированиями домов',
-
+        lang: 'ru',
+        start_url: '/',
+        scope: '/',
         theme_color: '#f5f5f7',
         background_color: '#f5f5f7',
-
         display: 'standalone',
+        orientation: 'any',
+        categories: ['business', 'productivity'],
 
         icons: [
           {

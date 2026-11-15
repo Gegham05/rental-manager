@@ -76,6 +76,38 @@ button {
   max-width: 540px;
 }
 
+.install-app-button {
+  min-height: 40px;
+  margin-top: 5px;
+  padding: 9px 13px;
+  border: 1px solid #d5d5db;
+  border-radius: 11px;
+  background: #fff;
+  color: #24242a;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.install-app-button:hover,
+.install-app-button:focus-visible {
+  border-color: #9c9ca5;
+  outline: none;
+}
+
+.startup-error {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px solid #e6aaa5;
+  border-radius: 12px;
+  background: #fff1ef;
+  color: #8e2c26;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
 .role-selection-header,
 .client-mode-header {
   display: flex;
@@ -88,6 +120,10 @@ button {
 .client-mode-header .language-switcher {
   flex: 0 0 32px;
   margin-top: 8px;
+}
+
+.role-selection-header .install-app-button {
+  flex: 0 0 auto;
 }
 
 .role-selection-options {
@@ -3145,7 +3181,7 @@ body {
   }
 
   .bottom-nav {
-    bottom: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
   }
 }
 
@@ -3156,5 +3192,31 @@ body {
 
   .nav-button span {
     font-size: 17px;
+  }
+}
+
+@media (max-width: 500px) {
+  .role-selection-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 12px;
+  }
+
+  .role-selection-header > div:first-child {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .role-selection-header .language-switcher {
+    grid-column: 1;
+    justify-self: start;
+    width: 32px;
+    margin: 0;
+  }
+
+  .role-selection-header .install-app-button {
+    grid-column: 2;
+    margin: 0;
   }
 }
