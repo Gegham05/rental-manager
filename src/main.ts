@@ -806,6 +806,11 @@ app.innerHTML = `
         </div>
         <button type="button" class="close-button" id="voiceAssistantClose" aria-label="Закрыть помощника">×</button>
       </header>
+      <div class="voice-assistant-settings">
+        <label id="voiceAssistantVoiceLabel" for="voiceAssistantVoice">${translateText('Голос', selectedLanguage)}</label>
+        <select id="voiceAssistantVoice" aria-label="${translateText('Голос помощника', selectedLanguage)}"></select>
+        <button type="button" id="voiceAssistantMute" aria-pressed="false">${translateText('Отключить речь', selectedLanguage)}</button>
+      </div>
       <div class="voice-assistant-messages" id="voiceAssistantMessages" aria-live="polite" aria-relevant="additions"></div>
       <form class="voice-assistant-form" id="voiceAssistantForm">
         <input
@@ -1308,6 +1313,7 @@ async function changeLanguage(language: string) {
   selectedLanguage = language
   document.documentElement.lang = language
   await setAppLanguage(language)
+  updateAssistantSpeechControls()
   updateLanguageButtons()
   translateDom()
   renderTodayDate()
@@ -6383,6 +6389,12 @@ const voiceAssistantInput =
   document.querySelector<HTMLInputElement>('#voiceAssistantInput')!
 const voiceAssistantMic =
   document.querySelector<HTMLButtonElement>('#voiceAssistantMic')!
+const voiceAssistantVoice =
+  document.querySelector<HTMLSelectElement>('#voiceAssistantVoice')!
+const voiceAssistantVoiceLabel =
+  document.querySelector<HTMLLabelElement>('#voiceAssistantVoiceLabel')!
+const voiceAssistantMute =
+  document.querySelector<HTMLButtonElement>('#voiceAssistantMute')!
 
 let pendingAssistantAction: PendingAssistantAction | null = null
 let assistantBookingDraft: AssistantBookingDraft | null = null
@@ -6392,6 +6404,93 @@ let activeAssistantRecognition: AssistantSpeechRecognition | null = null
 let assistantRecognitionRestartTimer: number | undefined
 let assistantSpeechActive = false
 let assistantSpeechToken = 0
+let assistantSpeechMuted =
+  localStorage.getItem('voiceAssistantMuted') === 'true'
+let selectedAssistantVoiceUri =
+  localStorage.getItem('voiceAssistantVoiceURI') ?? ''
+let availableAssistantVoices: SpeechSynthesisVoice[] = []
+
+function updateAssistantSpeechControls() {
+  voiceAssistantVoiceLabel.textContent = translateText('Голос', selectedLanguage)
+  voiceAssistantVoice.setAttribute(
+    'aria-label',
+    translateText('Голос помощника', selectedLanguage),
+  )
+  voiceAssistantMute.textContent = translateText(
+    assistantSpeechMuted ? 'Включить речь' : 'Отключить речь',
+    selectedLanguage,
+  )
+  voiceAssistantMute.setAttribute('aria-pressed', String(assistantSpeechMuted))
+  voiceAssistantVoice.disabled = availableAssistantVoices.length === 0
+  if (availableAssistantVoices.length === 0) {
+    voiceAssistantVoice.innerHTML = ''
+    const option = document.createElement('option')
+    option.value = ''
+    option.textContent = translateText('Голоса недоступны', selectedLanguage)
+    voiceAssistantVoice.append(option)
+  }
+}
+
+function loadAssistantVoices() {
+  if (!('speechSynthesis' in window)) {
+    availableAssistantVoices = []
+    updateAssistantSpeechControls()
+    return
+  }
+
+  const voices = window.speechSynthesis.getVoices()
+  availableAssistantVoices = voices.filter((voice) =>
+    voice.lang.toLocaleLowerCase().startsWith('ru'),
+  )
+  voiceAssistantVoice.innerHTML = ''
+  if (availableAssistantVoices.length === 0) {
+    updateAssistantSpeechControls()
+    return
+  }
+
+  for (const voice of availableAssistantVoices) {
+    const option = document.createElement('option')
+    option.value = voice.voiceURI
+    option.textContent = voice.name
+    voiceAssistantVoice.append(option)
+  }
+  const selectedVoice = availableAssistantVoices.find(
+    (voice) => voice.voiceURI === selectedAssistantVoiceUri,
+  )
+  const defaultVoice =
+    selectedVoice ??
+    availableAssistantVoices.find((voice) => voice.default) ??
+    availableAssistantVoices[0]
+  selectedAssistantVoiceUri = defaultVoice.voiceURI
+  voiceAssistantVoice.value = defaultVoice.voiceURI
+  localStorage.setItem('voiceAssistantVoiceURI', defaultVoice.voiceURI)
+  updateAssistantSpeechControls()
+}
+
+voiceAssistantVoice.addEventListener('change', () => {
+  selectedAssistantVoiceUri = voiceAssistantVoice.value
+  localStorage.setItem('voiceAssistantVoiceURI', selectedAssistantVoiceUri)
+})
+
+voiceAssistantMute.addEventListener('click', () => {
+  assistantSpeechMuted = !assistantSpeechMuted
+  localStorage.setItem('voiceAssistantMuted', String(assistantSpeechMuted))
+  if (assistantSpeechMuted) {
+    assistantSpeechToken += 1
+    assistantSpeechActive = false
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
+    }
+    scheduleAssistantRecognitionRestart()
+  }
+  updateAssistantSpeechControls()
+})
+
+if ('speechSynthesis' in window) {
+  loadAssistantVoices()
+  window.speechSynthesis.onvoiceschanged = loadAssistantVoices
+}
+updateAssistantSpeechControls()
 
 function resetAssistantPendingActions() {
   if (pendingAssistantAction || assistantBookingDraft) {
@@ -6416,12 +6515,26 @@ function addAssistantMessage(
   voiceAssistantMessages.append(element)
   voiceAssistantMessages.scrollTop = voiceAssistantMessages.scrollHeight
 
-  if (speak && 'speechSynthesis' in window) {
+  if (speak && !assistantSpeechMuted && 'speechSynthesis' in window) {
     const speechToken = ++assistantSpeechToken
     assistantSpeechActive = true
     window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(message)
+    const spokenMessage = message
+      .replace(/, гость [^,]+/g, '')
+      .replace(/, один гость/g, '')
+      .replace(/Создать подтверждённая бронь/g, 'Подтверждённая бронь')
+      .replace(/Создать предварительная бронь/g, 'Предварительная бронь')
+      .replace(
+        'Если всё верно, скажи «подтверждаю». Для отмены скажи «отмена».',
+        'Скажи «подтверждаю» или «отмена».',
+      )
+    const utterance = new SpeechSynthesisUtterance(spokenMessage)
     utterance.lang = 'ru-RU'
+    utterance.rate = 1.2
+    utterance.voice =
+      availableAssistantVoices.find(
+        (voice) => voice.voiceURI === selectedAssistantVoiceUri,
+      ) ?? null
     const finishSpeech = () => {
       if (speechToken !== assistantSpeechToken) {
         return
@@ -6473,9 +6586,9 @@ function openVoiceAssistant() {
   }
   assistantHasIntroduced = true
   const speechStatus = SpeechRecognition
-    ? 'Нажми на микрофон один раз, затем говори команды и подтверждение без повторных нажатий.'
-    : 'В этом браузере распознавание речи недоступно. Команды для поиска можно вводить текстом, а изменения выполнять обычными кнопками приложения.'
-  addAssistantMessage(`Привет! ${speechStatus} Скажи «помощь», чтобы услышать команды.`, 'assistant', true)
+    ? 'Нажми микрофон и скажи команду. Подтверждение тоже можно сказать без повторного нажатия.'
+    : 'Голосовой ввод недоступен. Команды можно вводить текстом.'
+  addAssistantMessage(`Привет. ${speechStatus}`, 'assistant', true)
   voiceAssistantInput.focus()
 }
 

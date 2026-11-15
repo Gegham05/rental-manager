@@ -3801,6 +3801,49 @@ body {
   flex: 0 0 auto;
 }
 
+.voice-assistant-settings {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.voice-assistant-settings label {
+  color: #53645a;
+  font-size: 13px;
+}
+
+.voice-assistant-settings select,
+.voice-assistant-settings button {
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid #dfe7e1;
+  border-radius: 10px;
+  background: #fff;
+  color: #174c35;
+  font-size: 16px;
+}
+
+.voice-assistant-settings select {
+  padding: 0 8px;
+}
+
+.voice-assistant-settings button {
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.voice-assistant-settings button[aria-pressed='true'] {
+  background: #edf5ef;
+}
+
+.voice-assistant-settings button:disabled {
+  color: #748078;
+}
+
 .voice-assistant-messages {
   display: flex;
   min-height: 100px;
@@ -3847,7 +3890,7 @@ body {
   padding: 0 12px;
   border: 1px solid #dfe7e1;
   border-radius: 12px;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .voice-assistant-send,
@@ -3893,5 +3936,13 @@ body {
     bottom: calc(132px + env(safe-area-inset-bottom));
     width: calc(100vw - 20px);
     max-height: min(560px, calc(100dvh - 120px));
+  }
+
+  .voice-assistant-settings {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .voice-assistant-settings button {
+    grid-column: 1 / -1;
   }
 }
