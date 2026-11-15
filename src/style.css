@@ -3220,3 +3220,504 @@ body {
     margin: 0;
   }
 }
+
+/* Entrepreneur dashboard and its shared bottom navigation */
+#todayPage {
+  width: min(100% - 40px, 920px);
+  padding-top: 30px;
+  padding-bottom: 120px;
+}
+
+#todayPage .header {
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+#todayPage .date {
+  margin-bottom: 8px;
+  color: #64736a;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.035em;
+}
+
+#todayPage h1 {
+  color: #183c2b;
+  font-size: clamp(30px, 5vw, 38px);
+  letter-spacing: -0.035em;
+}
+
+#todayPage .header-actions {
+  grid-template-columns: repeat(2, auto);
+  gap: 9px;
+}
+
+#todayPage .add-button {
+  min-height: 46px;
+  padding: 12px 15px;
+  border: 1px solid #174c35;
+  border-radius: 14px;
+  background: #174c35;
+  box-shadow: 0 5px 12px rgba(23, 76, 53, 0.12);
+  font-size: 14px;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+#todayPage .add-button:hover {
+  transform: translateY(-1px);
+  background: #103c29;
+}
+
+#todayPage .quick-pending-button {
+  border-color: #e4d8b8;
+  background: #f7f2e7;
+  box-shadow: none;
+  color: #76591e;
+}
+
+#todayPage .quick-pending-button:hover {
+  background: #efe7d5;
+}
+
+#todayPage .guest-request-inbox {
+  margin-bottom: 18px;
+}
+
+#todayPage .today-summary {
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+#todayPage .today-summary-columns {
+  gap: 10px;
+}
+
+#todayPage .today-summary-panel {
+  padding: 17px 18px;
+  border: 1px solid #e6ebe7;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(27, 55, 39, 0.045);
+}
+
+#todayPage .today-summary-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: #244a35;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+#todayPage .dashboard-summary-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 10px;
+  background: #edf5ef;
+  color: #287044;
+}
+
+#todayPage .dashboard-summary-icon--departure {
+  background: #f1f1f8;
+  color: #65628d;
+}
+
+#todayPage .dashboard-summary-icon--pending {
+  background: #fbf3df;
+  color: #88651d;
+}
+
+#todayPage .dashboard-summary-icon svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+#todayPage .today-pending-panel {
+  border-color: #eee5d3;
+  background: #fffdf8;
+}
+
+#todayPage .today-pending-panel h2 {
+  color: #76591e;
+}
+
+#todayPage .today-summary-empty {
+  color: #8a968e;
+  font-size: 13px;
+}
+
+#todayPage .today-summary-booking {
+  border-color: #edf0ed;
+}
+
+#todayPage .today-summary-booking:hover,
+#todayPage .today-summary-booking:focus-visible {
+  color: #174c35;
+}
+
+#todayPage .section-title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 12px;
+  color: #183c2b;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+
+#todayPage .section-title-icon {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  stroke: #287044;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+#todayPage .houses {
+  gap: 10px;
+}
+
+#todayPage .house {
+  min-height: 76px;
+  padding: 17px 19px;
+  border: 1px solid #e5ebe6;
+  border-radius: 17px;
+  box-shadow: 0 3px 12px rgba(27, 55, 39, 0.045);
+  transition:
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+}
+
+#todayPage .house:hover,
+#todayPage .house:focus-visible {
+  border-color: #b6cbbd;
+  outline: none;
+  box-shadow: 0 7px 18px rgba(27, 55, 39, 0.09);
+  transform: translateY(-1px);
+}
+
+#todayPage .house-top {
+  margin-bottom: 0;
+}
+
+#todayPage .house-name {
+  color: #253a2d;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+#todayPage .status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+#todayPage .status-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.75;
+}
+
+#todayPage .status.free {
+  background: #edf7f0;
+  color: #287044;
+}
+
+#todayPage .status.busy {
+  background: #fff0ed;
+  color: #a34a3d;
+}
+
+#todayPage .status.pending {
+  background: #fbf3df;
+  color: #88651d;
+}
+
+#todayPage .house.occupied {
+  border-color: #eadfda;
+  background: #fffefd;
+}
+
+#todayPage .house:has(.status.pending) {
+  border-color: #ecdfbf;
+  background: #fffdf8;
+}
+
+#todayPage .guest-name {
+  color: #253a2d;
+}
+
+#todayPage .booking-time,
+#todayPage .guest-count {
+  color: #748078;
+}
+
+#todayPage .money {
+  color: #3c5947;
+}
+
+#todayPage .upcoming-section {
+  margin-top: 30px;
+}
+
+#todayPage .booking-tabs {
+  gap: 20px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e2e9e3;
+}
+
+#todayPage .booking-tab {
+  position: relative;
+  padding: 10px 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+#todayPage .booking-tab.active {
+  color: #174c35;
+}
+
+#todayPage .booking-tab.active::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: #287044;
+  content: '';
+}
+
+#todayPage .booking-card {
+  border: 1px solid #e5ebe6;
+  border-radius: 18px;
+  box-shadow: 0 4px 14px rgba(27, 55, 39, 0.045);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+#todayPage .booking-card:hover {
+  border-color: #c5d5ca;
+  box-shadow: 0 7px 18px rgba(27, 55, 39, 0.08);
+  transform: none;
+}
+
+#todayPage .booking-house,
+#todayPage .booking-guest {
+  color: #253a2d;
+}
+
+#todayPage .booking-payment {
+  color: #52665a;
+}
+
+.bottom-nav {
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  gap: 3px;
+  padding: 6px;
+  border-color: #e2e9e3;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 10px 32px rgba(23, 52, 35, 0.15);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.nav-button {
+  min-width: 74px;
+  color: #758179;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.nav-button:hover,
+.nav-button:focus-visible {
+  color: #174c35;
+  outline: none;
+}
+
+.nav-button.active {
+  background: #174c35;
+  color: #fff;
+}
+
+.nav-button .nav-icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  margin-bottom: 3px;
+  place-items: center;
+}
+
+.nav-button .nav-icon svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+  transition: transform 150ms ease;
+}
+
+.nav-button.active .nav-icon svg {
+  stroke-width: 2;
+}
+
+.nav-button:active .nav-icon svg {
+  transform: scale(0.92);
+}
+
+@media (max-width: 600px) {
+  #todayPage {
+    width: calc(100% - 28px);
+    padding-top: 20px;
+    padding-bottom: calc(112px + env(safe-area-inset-bottom));
+  }
+
+  #todayPage .header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  #todayPage .header-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 8px;
+    width: 100%;
+  }
+
+  #todayPage .add-button {
+    min-width: 0;
+    min-height: 48px;
+    padding: 11px 9px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  #todayPage .today-summary {
+    margin-bottom: 23px;
+  }
+
+  #todayPage .today-summary-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  #todayPage .today-summary-panel {
+    padding: 14px 12px;
+    border-radius: 15px;
+  }
+
+  #todayPage .today-summary-panel h2 {
+    font-size: 14px;
+  }
+
+  #todayPage .today-summary-empty {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  #todayPage .today-summary-booking {
+    gap: 5px;
+    padding: 9px 0;
+  }
+
+  #todayPage .today-summary-booking-main strong,
+  #todayPage .today-summary-booking-main span,
+  #todayPage .today-summary-time {
+    font-size: 12px;
+  }
+
+  #todayPage .section-title {
+    font-size: 19px;
+  }
+
+  #todayPage .house {
+    min-height: 68px;
+    padding: 14px 13px;
+    border-radius: 15px;
+  }
+
+  #todayPage .house-top {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  #todayPage .house-name {
+    padding-top: 5px;
+    font-size: 14px;
+  }
+
+  #todayPage .status {
+    max-width: 66%;
+    padding: 7px 9px;
+    font-size: 11px;
+    line-height: 1.25;
+    text-align: right;
+  }
+
+  #todayPage .upcoming-section {
+    margin-top: 25px;
+  }
+
+  #todayPage .booking-tabs {
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  #todayPage .booking-tab {
+    font-size: 14px;
+  }
+
+  #todayPage .booking-card {
+    padding: 15px;
+    border-radius: 16px;
+  }
+
+  .bottom-nav {
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    width: calc(100% - 20px);
+    justify-content: space-between;
+    gap: 2px;
+    padding: 5px;
+  }
+
+  .nav-button {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 7px 3px;
+    font-size: 11px;
+  }
+}
+
+@media (max-width: 380px) {
+  #todayPage .add-button {
+    font-size: 12px;
+  }
+
+  #todayPage .today-summary-columns {
+    grid-template-columns: 1fr;
+  }
+
+  #todayPage .today-summary-panel {
+    padding: 14px;
+  }
+}

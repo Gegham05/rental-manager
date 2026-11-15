@@ -308,7 +308,10 @@ function renderReceiptButton(booking: Booking): string {
       aria-label="Квитанции по брони"
       title="Фото квитанций"
     >
-      🧾
+      <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M6 3.5h12v17l-3-1.8-3 1.8-3-1.8-3 1.8v-17Z" />
+        <path d="M9 8h6M9 12h6M9 16h3" />
+      </svg>
     </button>
   `
 }
@@ -485,7 +488,13 @@ app.innerHTML = `
 
     <section class="guest-request-inbox" id="guestRequestInbox"></section>
     <section class="today-summary" id="todaySummary"></section>
-    <h2 class="section-title">Дома сегодня</h2>
+    <h2 class="section-title">
+      <svg class="section-title-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="m3.5 10 8.5-7 8.5 7v10a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 20V10Z" />
+        <path d="M9 21.5v-7h6v7" />
+      </svg>
+      Дома сегодня
+    </h2>
     <section class="houses" id="houses"></section>
     <section class="upcoming-section">
   <div class="booking-tabs">
@@ -770,27 +779,37 @@ app.innerHTML = `
 </main>
   <nav class="bottom-nav hidden-page">
   <button class="nav-button active" id="todayNav">
-    <span>⌂</span>
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="m3.5 10 8.5-7 8.5 7v10a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 3.5 20V10Z" /><path d="M9 21.5v-7h6v7" /></svg>
+    </span>
     Сегодня
   </button>
 
   <button class="nav-button" id="calendarNav">
-    <span>▦</span>
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><rect x="3.5" y="5" width="17" height="16" rx="2.5" /><path d="M7.5 3v4M16.5 3v4M3.5 9.5h17M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01" /></svg>
+    </span>
     Календарь
   </button>
 
   <button class="nav-button" id="searchNav">
-    <span>⌕</span>
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></svg>
+    </span>
     Поиск
   </button>
 
   <button class="nav-button" id="statisticsNav">
-    <span>◔</span>
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M20.2 14A8.5 8.5 0 1 1 10 3.8" /><path d="M13 3.6a8.5 8.5 0 0 1 7.4 7.4H13V3.6Z" /></svg>
+    </span>
     Статистика
   </button>
 
   <button class="nav-button" id="settingsNav">
-    <span>⚙</span>
+    <span class="nav-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z" /><path d="m19.4 13.5 1.1.8-1.4 2.4-1.3-.5a7.8 7.8 0 0 1-1.5.9l-.2 1.4h-2.8l-.3-1.4a7.8 7.8 0 0 1-1.5-.9l-1.3.5-1.4-2.4 1.1-.8a7.6 7.6 0 0 1 0-1.8l-1.1-.8 1.4-2.4 1.3.5a7.8 7.8 0 0 1 1.5-.9l.3-1.4h2.8l.2 1.4a7.8 7.8 0 0 1 1.5.9l1.3-.5 1.4 2.4-1.1.8a7.6 7.6 0 0 1 0 1.8Z" /></svg>
+    </span>
     Настройки
   </button>
 </nav>
@@ -3226,6 +3245,7 @@ async function renderHouses() {
 
   const today = new Date()
   today.setHours(0, 0, 0, 0)
+  const now = new Date()
   const tomorrow = new Date(today)
   tomorrow.setDate(tomorrow.getDate() + 1)
 
@@ -3238,7 +3258,7 @@ async function renderHouses() {
           booking.houseId === houseId &&
           (booking.status ?? 'confirmed') !== 'expired' &&
           new Date(booking.startAt) < tomorrow &&
-          new Date(booking.endAt) >= today,
+          new Date(booking.endAt) > now,
       )
       .sort((a, b) => {
         const aConfirmed = (a.status ?? 'confirmed') === 'confirmed'
@@ -3272,7 +3292,7 @@ async function renderHouses() {
       house.innerHTML = `
         <div class="house-top">
           <span class="house-name">${escapeHtml(houseName)}</span>
-          <span class="status free">● Свободен сегодня</span>
+          <span class="status free"><span class="status-dot" aria-hidden="true"></span>Свободен сегодня</span>
         </div>
       `
     } else {
@@ -3302,7 +3322,7 @@ async function renderHouses() {
             </span>
 
             <span class="status ${isConfirmed ? 'busy' : 'pending'}">
-              ● ${isConfirmed ? 'Занят сегодня' : 'Предварительная бронь сегодня'}
+              <span class="status-dot" aria-hidden="true"></span>${isConfirmed ? 'Занят сегодня' : 'Предварительная бронь сегодня'}
             </span>
           </div>
 
@@ -3437,16 +3457,31 @@ async function renderTodaySummary() {
   container.innerHTML = `
     <div class="today-summary-columns">
       <section class="today-summary-panel">
-        <h2>Заезды</h2>
+        <h2>
+          <span class="dashboard-summary-icon dashboard-summary-icon--arrival" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 19V5m0 0-5 5m5-5 5 5" /><path d="M5 19h14" /></svg>
+          </span>
+          Заезды
+        </h2>
         ${renderList(arrivals, 'Заездов сегодня нет', 'startAt')}
       </section>
       <section class="today-summary-panel">
-        <h2>Выезды</h2>
+        <h2>
+          <span class="dashboard-summary-icon dashboard-summary-icon--departure" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14m0 0 5-5m-5 5-5-5" /><path d="M5 5h14" /></svg>
+          </span>
+          Выезды
+        </h2>
         ${renderList(departures, 'Выездов сегодня нет', 'endAt')}
       </section>
     </div>
     <section class="today-summary-panel today-pending-panel">
-      <h2>Предварительные брони</h2>
+      <h2>
+        <span class="dashboard-summary-icon dashboard-summary-icon--pending" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 1.5" /></svg>
+        </span>
+        Предварительные брони
+      </h2>
       ${renderList(pendingBookings, 'Предварительных броней нет', 'startAt')}
     </section>
   `
@@ -5606,11 +5641,13 @@ function refreshHouseOccupancyWhenVisible() {
       .then(async (expired) => {
         if (expired) {
           await refreshBookingViews()
+        } else {
+          await renderHouses()
         }
       })
       .catch((error: unknown) => {
-        console.error('Не удалось проверить сроки предварительных броней:', error)
-        showToast('Не удалось обновить статусы предварительных броней.')
+        console.error('Не удалось обновить занятость домов:', error)
+        showToast('Не удалось обновить занятость домов.')
       })
   }
 }
